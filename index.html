@@ -511,6 +511,12 @@ function buildWashText(f){
   if (f.nonTrial) L.push("• Non-Trial Enrollments: "+f.nonTrial);
   if (f.reflectionShow){ L.push(""); L.push("Reflection — Show Rate below 45%"); L.push("• "+f.reflectionShow); }
   if (f.reflectionConv){ L.push(""); L.push("Reflection — Conversion Rate below 50%"); L.push("• "+f.reflectionConv); }
+  if (f.preShift || f.postShift){
+    L.push("");
+    L.push("Shift Notes");
+    if (f.preShift) L.push("• Pre-Shift: "+f.preShift);
+    if (f.postShift) L.push("• Post-Shift: "+f.postShift);
+  }
   if (f.nonConversions.length){
     L.push(""); L.push("Trial Outcomes (Non-Conversions)");
     var g=groupBy(f.nonConversions,"barrier");

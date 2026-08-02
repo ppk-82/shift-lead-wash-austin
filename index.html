@@ -122,10 +122,13 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px sol
         <div class="metric-sub">Converted ÷ Attended</div>
       </div>
     </div>
-    <div class="gate" id="gateBox" style="display:none">
-      <div class="gate-title">Reflection required — metrics below threshold</div>
-      <div class="gate-sub">Conversion under 50% or show rate under 70%. Before this wash saves: what happened, and what will we do differently?</div>
-      <textarea id="reflection" placeholder="What drove the miss, and the one change for next shift..."></textarea>
+    <div class="gate" id="gateShow" style="display:none">
+      <div class="gate-title">&#9888; Show Rate below 45% — reflection needed</div>
+      <textarea id="reflectionShow" placeholder="What contributed to today's lower show rate?"></textarea>
+    </div>
+    <div class="gate" id="gateConv" style="display:none">
+      <div class="gate-title">&#9888; Conversion Rate below 50% — reflection needed</div>
+      <textarea id="reflectionConv" placeholder="What contributed to today's lower conversion rate?"></textarea>
     </div>
   </section>
 
@@ -236,8 +239,8 @@ var SHOUT_CATS = ["Shows Passion for Mission","Reach Beyond Grasp","Embrace Diff
 var INCIDENT_TYPES = ["Minor Injury","Major Injury","Drowning","AFR Solid / Vomit","AFR Liquid","Customer","Other"];
 
 // Reflection gate thresholds
-var CONV_THRESHOLD = 0.5;
-var SHOW_THRESHOLD = 0.7;
+var CONV_THRESHOLD = 0.50;
+var SHOW_THRESHOLD = 0.45;
 
 var DRAFT_KEY = "wash-draft-v2";
 var lists = { nc: [], wd: [], st: [], so: [] };
@@ -248,7 +251,7 @@ var sending = false;
 function $(id){ return document.getElementById(id); }
 function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
 function num(v){ var n=parseFloat(v); return isFinite(n)?n:NaN; }
-function pct(r){ return isFinite(r)? Math.round(r*100)+"%" : "—"; }
+function pct(r){ return isFinite(r)? (r*100).toFixed(1)+"%" : "—"; }
 
 function todayISO(){
   var d=new Date();
@@ -401,7 +404,7 @@ function getState(){
   return {
     date:$("date").value, leads:leads, leadOther:$("leadOther").value,
     scheduled:$("scheduled").value, attended:$("attended").value, converted:$("converted").value, nonTrial:$("nonTrial").value,
-    reflection:$("reflection").value,
+    reflectionShow:$("reflectionShow").value, reflectionConv:$("reflectionConv").value,
     preShift:$("preShift").value, postShift:$("postShift").value,
     nonConversions:lists.nc, withdrawals:lists.wd, staffing:lists.st, shoutouts:lists.so,
     trCerts:$("trCerts").value, trShadow:$("trShadow").value, trReadiness:$("trReadiness").value, trUpcoming:$("trUpcoming").value,
@@ -433,11 +436,13 @@ function refresh(){
 
   $("showVal").textContent=pct(show);
   $("convVal").textContent=pct(cr);
-  badge("showBadge", show, 0.85, SHOW_THRESHOLD);
+  badge("showBadge", show, 0.70, SHOW_THRESHOLD);
   badge("convBadge", cr, 0.6, CONV_THRESHOLD);
 
-  var gate = (isFinite(cr)&&cr<CONV_THRESHOLD) || (isFinite(show)&&show<SHOW_THRESHOLD);
-  $("gateBox").style.display=gate?"block":"none";
+  var gateShow = isFinite(show) && show < SHOW_THRESHOLD;
+  var gateConv = isFinite(cr) && cr < CONV_THRESHOLD;
+  $("gateShow").style.display=gateShow?"block":"none";
+  $("gateConv").style.display=gateConv?"block":"none";
 
   $("incGMWarn").style.display = (f.hadIncident && f.incGM==="No") ? "block" : "none";
 
@@ -447,7 +452,8 @@ function refresh(){
   if (leads.length===0) missing.push("shift lead");
   if (leads.indexOf("Other")>=0 && !f.leadOther.trim()) missing.push("other lead name");
   if (numErr) missing.push("fix trial numbers");
-  if (gate && !f.reflection.trim()) missing.push("reflection (below threshold)");
+  if (gateShow && !f.reflectionShow.trim()) missing.push("show rate reflection");
+  if (gateConv && !f.reflectionConv.trim()) missing.push("conversion reflection");
   if (f.hadIncident){
     if (!f.incType) missing.push("incident type");
     if (!f.incDesc.trim()) missing.push("incident description");
@@ -478,7 +484,7 @@ function loadDraft(){
   $("date").value=f.date||todayISO();
   leads=(f.leads||[]).slice(0,2);
   $("leadOther").value=f.leadOther||"";
-  ["scheduled","attended","converted","nonTrial","reflection","preShift","postShift","trCerts","trShadow","trReadiness","trUpcoming","opsFlow","opsRecovery","opsBilling","incType","incDesc","incAction","incGM","prep"]
+  ["scheduled","attended","converted","nonTrial","reflectionShow","reflectionConv","preShift","postShift","trCerts","trShadow","trReadiness","trUpcoming","opsFlow","opsRecovery","opsBilling","incType","incDesc","incAction","incGM","prep"]
     .forEach(function(k){ if($(k)&&f[k]!=null) $(k).value=f[k]; });
   lists.nc=f.nonConversions||[]; lists.wd=f.withdrawals||[]; lists.st=f.staffing||[]; lists.so=f.shoutouts||[];
   facility=f.facilityLog||[];
@@ -503,7 +509,8 @@ function buildWashText(f){
   L.push("• Trials: "+(f.converted||0)+" of "+(f.attended||0)+" converted ("+pct(cr)+")");
   L.push("• Show Rate: "+(f.attended||0)+" of "+(f.scheduled||0)+" scheduled ("+pct(show)+")");
   if (f.nonTrial) L.push("• Non-Trial Enrollments: "+f.nonTrial);
-  if (f.reflection){ L.push(""); L.push("Reflection (below threshold)"); L.push("• "+f.reflection); }
+  if (f.reflectionShow){ L.push(""); L.push("Reflection — Show Rate below 45%"); L.push("• "+f.reflectionShow); }
+  if (f.reflectionConv){ L.push(""); L.push("Reflection — Conversion Rate below 50%"); L.push("• "+f.reflectionConv); }
   if (f.nonConversions.length){
     L.push(""); L.push("Trial Outcomes (Non-Conversions)");
     var g=groupBy(f.nonConversions,"barrier");
